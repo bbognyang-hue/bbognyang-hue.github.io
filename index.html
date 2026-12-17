@@ -262,7 +262,7 @@
     document.getElementById("meetingFeed").innerHTML = mList.length ? mList.map(c => `
       <div class="item">
         <div class="item-head"><span class="item-author">${esc(c.author)}</span><span>${esc(c.time || "")}</span></div>
-        <div class="item-body">${esc(c.text)}</div>
+        ${c.text ? `<div class="item-body">${esc(c.text)}</div>` : ""}${c.image ? `<img src="${esc(c.image)}" style="max-width:100%; max-height:260px; border-radius:8px; margin-top:6px; display:block; object-fit:contain;" />` : ""}
       </div>
     `).join("") : `<div class="sub">아직 회의 대화가 없어요.</div>`;
 
@@ -271,7 +271,7 @@
     document.getElementById("replyFeed").innerHTML = rList.length ? rList.map(c => `
       <div class="item">
         <div class="item-head"><span class="item-author">${esc(c.author)}</span><span>${esc(c.time || "")}</span></div>
-        <div class="item-body">${esc(c.text)}</div>
+        ${c.text ? `<div class="item-body">${esc(c.text)}</div>` : ""}${c.image ? `<img src="${esc(c.image)}" style="max-width:100%; max-height:260px; border-radius:8px; margin-top:6px; display:block; object-fit:contain;" />` : ""}
       </div>
     `).join("") : `<div class="sub">아직 연진님께 올린 답변이 없어요.</div>`;
 
@@ -312,18 +312,69 @@
     } catch (e) {}
   }
 
+
+  const pendingImages = { meetingChat: "", userReplyChat: "" };
+
+  function resizeImageFile(file, cb) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 800;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        cb(c.toDataURL("image/jpeg", 0.78));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function setPreview(channel, dataUrl) {
+    pendingImages[channel] = dataUrl;
+    const el = document.getElementById(channel === "meetingChat" ? "meetingPreview" : "replyPreview");
+    if (!dataUrl) { el.style.display = "none"; el.innerHTML = ""; return; }
+    el.style.display = "flex";
+    el.innerHTML = `<img src="${dataUrl}" style="height:44px; border-radius:6px; border:1px solid var(--line);" /><span class="sub">사진 첨부됨</span><button class="btn sm" onclick="setPreview('${channel}', '')">취소</button>`;
+  }
+
+  function handleFile(input, channel) {
+    if (input.files && input.files[0]) {
+      resizeImageFile(input.files[0], (d) => setPreview(channel, d));
+      input.value = "";
+    }
+  }
+
+  function handlePaste(e, channel) {
+    const items = (e.clipboardData && e.clipboardData.items) || [];
+    for (const item of items) {
+      if (item.type.indexOf("image") !== -1) {
+        e.preventDefault();
+        resizeImageFile(item.getAsFile(), (d) => setPreview(channel, d));
+        break;
+      }
+    }
+  }
+
   async function sendChat(channel) {
     const isMeet = channel === "meetingChat";
     const author = document.getElementById(isMeet ? "meetingAuthor" : "replyAuthor").value;
     const inp = document.getElementById(isMeet ? "meetingInput" : "replyInput");
     const text = inp.value.trim();
-    if (!text) return showToast("내용을 먼저 넣어주세요");
+    const image = pendingImages[channel] || "";
+    if (!text && !image) return showToast("내용이나 사진을 먼저 넣어주세요");
+    const entry = { author, text, time: nowKstStr() };
+    if (image) entry.image = image;
     await fetch(roomUrl("/" + channel), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ author, text, time: nowKstStr() })
+      body: JSON.stringify(entry)
     });
     inp.value = "";
+    setPreview(channel, "");
     await refreshRoom();
     showToast(isMeet ? "회의실에 올렸어요!" : "연진님께 보고방에 올렸어요!");
   }
