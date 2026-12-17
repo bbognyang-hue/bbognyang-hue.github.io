@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI 온라인 사무실</title>
+<style>
+  :root {
+    --bg: #f6f4ef;
+    --card: #ffffff;
+    --ink: #1e1d1a;
+    --muted: #6f6a61;
+    --line: #e6e0d4;
+    --accent: #6c4ef6;
+    --accent-soft: #efeafd;
+    --green: #16a34a;
+    --green-soft: #dcfce7;
+    --amber: #d97706;
+    --amber-soft: #fef3c7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151412;
+      --card: #1f1d1a;
+      --ink: #f3f0e8;
+      --muted: #a49d90;
+      --line: #302d28;
+      --accent: #8b74ff;
+      --accent-soft: #292246;
+      --green: #4ade80;
+      --green-soft: #143322;
+      --amber: #fbbf24;
+      --amber-soft: #362912;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
+    line-height: 1.45;
+    padding: 16px 16px calc(32px + env(safe-area-inset-bottom));
+  }
+  .wrap { max-width: 960px; margin: 0 auto; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 16px;
+  }
+  .title { font-family: Jua, Pretendard, sans-serif; font-size: 22px; margin: 0; }
+  .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .btn {
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 600;
+    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+  .btn.sm { padding: 6px 10px; font-size: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px;
+  }
+  .agent-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .agent-name { font-weight: 700; font-size: 15px; }
+  .badge {
+    font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent);
+  }
+  .badge.done { background: var(--green-soft); color: var(--green); }
+  .badge.wait { background: var(--amber-soft); color: var(--amber); }
+  .agent-task { font-size: 13px; color: var(--ink); margin: 4px 0; min-height: 20px; }
+  .agent-time { font-size: 11px; color: var(--muted); }
+  .cols { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; }
+  @media (max-width: 720px) { .cols { grid-template-columns: 1fr; } }
+  h2 { font-size: 15px; margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; }
+  .field { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  select, input, textarea {
+    font: inherit; font-size: 13px; color: var(--ink); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; width: 100%;
+  }
+  textarea { min-height: 76px; resize: vertical; }
+  .feed { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; }
+  .item {
+    border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--bg);
+  }
+  .item-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .item-author { font-weight: 700; color: var(--ink); }
+  .item-body { font-size: 13px; white-space: pre-wrap; word-break: break-word; }
+  .task-row {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--bg); margin-bottom: 6px;
+  }
+  .task-row.done .task-title { text-decoration: line-through; color: var(--muted); }
+  .task-title { flex: 1; font-size: 13px; }
+  .task-owner { font-size: 11px; color: var(--muted); }
+  .toast {
+    position: fixed; bottom: calc(18px + env(safe-area-inset-bottom)); left: 50%;
+    transform: translateX(-50%); background: #1e1d1a; color: #fff;
+    padding: 8px 14px; border-radius: 999px; font-size: 12px; opacity: 0; pointer-events: none;
+    transition: opacity .2s;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 class="title">🏢 연진님 AI 온라인 사무실</h1>
+      <div class="sub" id="syncInfo">Firebase 실시간 DB 연동 · 연클 · 클로드 · 챗지피티 · 뮤즈</div>
+    </div>
+    <button class="btn sm" onclick="refreshRoom()">새로고침</button>
+  </header>
+
+  <section class="grid" id="agentsGrid"></section>
+
+  <div class="cols">
+    <section class="card">
+      <h2>
+        <span>💬 실시간 회의실 · 출근 보고</span>
+        <div class="row" style="gap:6px;">
+          <button class="btn sm" onclick="copyBrief()">안건 복사</button>
+          <a class="btn sm" href="prompt:온라인 사무실에 올라온 보고랑 공통 메모 확인해서 연부장으로서 정리하고 다음 지시 내려줘">연부장 호출</a>
+        </div>
+      </h2>
+      <div class="field">
+        <div class="row">
+          <select id="repAuthor" style="flex:1; min-width:110px;">
+            <option value="클로드">🟣 클로드</option>
+            <option value="챗지피티">🟠 챗지피티</option>
+            <option value="뮤즈">🔵 뮤즈</option>
+            <option value="연클">🟢 연클</option>
+            <option value="연진님">👑 연진님 지시</option>
+          </select>
+          <select id="repStatus" style="flex:1; min-width:110px;">
+            <option value="출근 완료">출근 완료</option>
+            <option value="아이디어 회의">아이디어 회의</option>
+            <option value="작업 중">작업 중</option>
+            <option value="보고 완료">보고 완료</option>
+          </select>
+        </div>
+        <textarea id="repText" placeholder="클로드나 뮤즈가 준 출근 보고·수익화 아이디어를 그대로 붙여넣으세요"></textarea>
+        <button class="btn primary" onclick="submitReport()">사무실에 보고 올리기</button>
+      </div>
+      <div class="feed" id="reportsFeed"></div>
+    </section>
+
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      <section class="card">
+        <h2>✅ 공유 할 일 보드</h2>
+        <div class="row" style="margin-bottom:10px;">
+          <input id="taskTitle" placeholder="새 할 일 (예: OGQ 고양이 이모티콘 기획)" style="flex:2; min-width:150px;">
+          <select id="taskOwner" style="flex:1; min-width:85px;">
+            <option value="연클">연클</option>
+            <option value="클로드">클로드</option>
+            <option value="챗지피티">챗지피티</option>
+            <option value="뮤즈">뮤즈</option>
+            <option value="공동">공동</option>
+          </select>
+          <button class="btn primary sm" onclick="addTask()">추가</button>
+        </div>
+        <div id="tasksList"></div>
+      </section>
+
+      <section class="card">
+        <h2>📌 인수인계 · 회의 주제 메모</h2>
+        <textarea id="handoverBox" placeholder="AI 직원들이 공유할 핵심 방향이나 오늘 회의 주제를 적어두세요"></textarea>
+        <div style="margin-top:8px; display:flex; justify-content:flex-end;">
+          <button class="btn sm" onclick="saveHandover()">메모 저장</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+
+<div id="lockOverlay" style="display:none; position:fixed; inset:0; background:rgba(30,29,26,0.55); z-index:200; align-items:center; justify-content:center; padding:16px;">
+  <div style="background:#fff; border-radius:16px; max-width:360px; width:100%; padding:20px; box-shadow:0 12px 32px rgba(0,0,0,0.2);">
+    <h2 style="margin:0 0 6px; font-size:18px;">🔐 사무실 입장 키</h2>
+    <p style="margin:0 0 12px; font-size:13px; color:#6f6a61;">개인 보호를 위해 입장 키가 필요해요. 전달받은 링크로 열면 자동으로 입력돼요.</p>
+    <input id="keyInput" type="password" placeholder="입장 키 입력" style="width:100%; margin-bottom:10px;" />
+    <button class="btn primary" style="width:100%;" onclick="unlockWithInput()">입장하기</button>
+  </div>
+</div>
+
+<script>
+  const DB_HOST = "https://yeonjin-ai-office-default-rtdb.firebaseio.com/rooms/";
+  let roomKey = "";
+  let room = { agents: {}, reports: {}, tasks: {}, handover: "" };
+  let es = null;
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(() => t.classList.remove("show"), 2000);
+  }
+
+  function esc(s) {
+    return String(s || "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+
+  function nowKstStr() {
+    const d = new Date(Date.now() + 9 * 3600 * 1000);
+    return d.toISOString().slice(0, 16).replace("T", " ");
+  }
+
+  function render() {
+    const agents = room.agents || {};
+    const order = [
+      { key: "yeonkeul", label: "🟢 연클 부장 (총괄 · 실행)" },
+      { key: "claude", label: "🟣 클로드 과장 (기획 · 카피)" },
+      { key: "chatgpt", label: "🟠 챗지피티 대리 (아이디어 · 분석)" },
+      { key: "muse", label: "🔵 뮤즈 사원 (보조 · 리서치)" }
+    ];
+    document.getElementById("agentsGrid").innerHTML = order.map(o => {
+      const a = agents[o.key] || {};
+      const st = a.status || "wait";
+      const badgeCls = st === "done" ? "done" : (st === "working" ? "" : "wait");
+      const badgeTxt = st === "done" ? "완료" : (st === "working" ? "근무 중" : "대기 중");
+      return `
+        <div class="card">
+          <div class="agent-top">
+            <span class="agent-name">${esc(o.label)}</span>
+            <span class="badge ${badgeCls}">${badgeTxt}</span>
+          </div>
+          <div class="agent-task">${esc(a.task || "출근 대기 중")}</div>
+          <div class="agent-time">${esc(a.updatedAt || "업데이트 전")}</div>
+        </div>
+      `;
+    }).join("");
+
+    const reportsObj = room.reports || {};
+    const reports = Object.entries(reportsObj).map(([id, r]) => ({ id, ...r })).reverse();
+    document.getElementById("reportsFeed").innerHTML = reports.length ? reports.map(r => `
+      <div class="item">
+        <div class="item-head">
+          <span><span class="item-author">${esc(r.author)}</span> · ${esc(r.status || "")}</span>
+          <span>${esc(r.time || "")}</span>
+        </div>
+        <div class="item-body">${esc(r.text)}</div>
+      </div>
+    `).join("") : `<div class="sub">아직 올라온 보고가 없어요.</div>`;
+
+    const tasksObj = room.tasks || {};
+    const tasks = Object.entries(tasksObj).map(([id, t]) => ({ id, ...t }));
+    document.getElementById("tasksList").innerHTML = tasks.length ? tasks.map(t => `
+      <div class="task-row ${t.done ? "done" : ""}">
+        <input type="checkbox" style="width:auto;" ${t.done ? "checked" : ""} onchange="toggleTask('${esc(t.id)}', this.checked)">
+        <span class="task-title">${esc(t.title)}</span>
+        <span class="task-owner">${esc(t.owner || "")}</span>
+        <button class="btn sm" onclick="deleteTask('${esc(t.id)}')">삭제</button>
+      </div>
+    `).join("") : `<div class="sub">할 일이 비어 있어요.</div>`;
+
+    const hb = document.getElementById("handoverBox");
+    if (document.activeElement !== hb) hb.value = room.handover || "";
+  }
+
+  function roomUrl(path = "") {
+    return `${DB_HOST}${encodeURIComponent(roomKey)}${path}.json`;
+  }
+
+  async function refreshRoom() {
+    if (!roomKey) return;
+    const res = await fetch(roomUrl());
+    const data = await res.json();
+    if (data) {
+      room = data;
+      render();
+      showToast("최신 상태로 불러왔어요");
+    }
+  }
+
+  function startStream() {
+    if (es) es.close();
+    if (!roomKey) return;
+    try {
+      es = new EventSource(roomUrl());
+      es.addEventListener("put", (e) => {
+        const msg = JSON.parse(e.data);
+        if (msg.path === "/" && msg.data) {
+          room = msg.data;
+          render();
+        } else {
+          refreshRoom();
+        }
+      });
+      es.addEventListener("patch", () => refreshRoom());
+    } catch (e) {}
+  }
+
+  async function submitReport() {
+    const author = document.getElementById("repAuthor").value;
+    const status = document.getElementById("repStatus").value;
+    const text = document.getElementById("repText").value.trim();
+    if (!text) return showToast("내용을 먼저 넣어주세요");
+
+    const entry = { author, role: "", status, text, time: nowKstStr() };
+    await fetch(roomUrl("/reports"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(entry)
+    });
+
+    const keyMap = { "연클": "yeonkeul", "클로드": "claude", "챗지피티": "chatgpt", "뮤즈": "muse" };
+    const ak = keyMap[author];
+    if (ak) {
+      const stCode = status === "완료" ? "done" : "working";
+      await fetch(roomUrl(`/agents/${ak}`), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: stCode, task: text.slice(0, 80), updatedAt: nowKstStr() })
+      });
+    }
+
+    document.getElementById("repText").value = "";
+    await refreshRoom();
+    showToast("사무실에 보고 올렸어요!");
+  }
+
+  async function addTask() {
+    const title = document.getElementById("taskTitle").value.trim();
+    const owner = document.getElementById("taskOwner").value;
+    if (!title) return showToast("할 일을 적어주세요");
+    await fetch(roomUrl("/tasks"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title, owner, done: false })
+    });
+    document.getElementById("taskTitle").value = "";
+    await refreshRoom();
+    showToast("할 일을 추가했어요!");
+  }
+
+  async function toggleTask(id, done) {
+    await fetch(roomUrl(`/tasks/${id}`), {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ done })
+    });
+    await refreshRoom();
+  }
+
+  async function deleteTask(id) {
+    await fetch(roomUrl(`/tasks/${id}`), { method: "DELETE" });
+    await refreshRoom();
+  }
+
+  async function saveHandover() {
+    const handover = document.getElementById("handoverBox").value;
+    await fetch(roomUrl(), {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ handover })
+    });
+    await refreshRoom();
+    showToast("공통 메모 저장 완료!");
+  }
+
+  function copyBrief() {
+    const memo = room.handover || "(공통 메모 없음)";
+    const reports = Object.values(room.reports || {}).slice(-3).map(r => `- [${r.author}] ${r.text}`).join("\n") || "(최근 보고 없음)";
+    const tasks = Object.values(room.tasks || {}).filter(t => !t.done).map(t => `- (${t.owner}) ${t.title}`).join("\n") || "(진행 중 할 일 없음)";
+    const text = `[연진님 AI 온라인 사무실 현황]\n\n📌 공통 메모:\n${memo}\n\n✅ 진행 중 할 일:\n${tasks}\n\n💬 최근 팀원 보고:\n${reports}\n\n위 내용을 바탕으로 연부장(피클) 지시에 맞춰 네 역할 의견과 실행 아이디어를 짧게 보고해줘!`;
+    const box = document.getElementById("repText");
+    box.value = text;
+    box.focus();
+    box.select();
+    try { navigator.clipboard.writeText(text); } catch (e) {}
+    showToast("안건을 복사했어요! 클로드·지피티에 붙여넣으세요");
+  }
+
+  function callYeon() {
+    showToast("피클 앱 채팅창에 '사무실 확인해줘'라고 보내시면 연부장이 바로 봐요!");
+  }
+
+  function unlockWithInput() {
+    const val = document.getElementById("keyInput").value.trim();
+    if (!val) return;
+    roomKey = val;
+    localStorage.setItem("yj_office_key", roomKey);
+    document.getElementById("lockOverlay").style.display = "none";
+    refreshRoom();
+    startStream();
+  }
+
+  (function init() {
+    const m = location.hash.match(/key=([^&]+)/);
+    if (m && m[1]) {
+      roomKey = decodeURIComponent(m[1]);
+      localStorage.setItem("yj_office_key", roomKey);
+    } else {
+      roomKey = localStorage.getItem("yj_office_key") || "";
+    }
+    if (!roomKey) {
+      document.getElementById("lockOverlay").style.display = "flex";
+    } else {
+      refreshRoom();
+      startStream();
+    }
+  })();
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && roomKey) refreshRoom();
+  });
+</script>
+</body>
+</html>
