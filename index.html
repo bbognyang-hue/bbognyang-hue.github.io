@@ -256,6 +256,25 @@
       </div>
     `).join("") : `<div class="sub">할 일이 비어 있어요.</div>`;
 
+
+    const mObj = room.meetingChat || {};
+    const mList = Object.entries(mObj).map(([id, c]) => ({ id, ...c })).reverse();
+    document.getElementById("meetingFeed").innerHTML = mList.length ? mList.map(c => `
+      <div class="item">
+        <div class="item-head"><span class="item-author">${esc(c.author)}</span><span>${esc(c.time || "")}</span></div>
+        <div class="item-body">${esc(c.text)}</div>
+      </div>
+    `).join("") : `<div class="sub">아직 회의 대화가 없어요.</div>`;
+
+    const rObj = room.userReplyChat || {};
+    const rList = Object.entries(rObj).map(([id, c]) => ({ id, ...c })).reverse();
+    document.getElementById("replyFeed").innerHTML = rList.length ? rList.map(c => `
+      <div class="item">
+        <div class="item-head"><span class="item-author">${esc(c.author)}</span><span>${esc(c.time || "")}</span></div>
+        <div class="item-body">${esc(c.text)}</div>
+      </div>
+    `).join("") : `<div class="sub">아직 연진님께 올린 답변이 없어요.</div>`;
+
     const hb = document.getElementById("handoverBox");
     if (document.activeElement !== hb) hb.value = room.handover || "";
   }
@@ -291,6 +310,22 @@
       });
       es.addEventListener("patch", () => refreshRoom());
     } catch (e) {}
+  }
+
+  async function sendChat(channel) {
+    const isMeet = channel === "meetingChat";
+    const author = document.getElementById(isMeet ? "meetingAuthor" : "replyAuthor").value;
+    const inp = document.getElementById(isMeet ? "meetingInput" : "replyInput");
+    const text = inp.value.trim();
+    if (!text) return showToast("내용을 먼저 넣어주세요");
+    await fetch(roomUrl("/" + channel), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ author, text, time: nowKstStr() })
+    });
+    inp.value = "";
+    await refreshRoom();
+    showToast(isMeet ? "회의실에 올렸어요!" : "연진님께 보고방에 올렸어요!");
   }
 
   async function submitReport() {
